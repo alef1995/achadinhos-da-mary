@@ -544,6 +544,8 @@
   .flash-wrap{position:relative;}
   .flash-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:6px;scrollbar-width:thin;}
   .fcard{flex:0 0 172px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;transition:transform .18s,box-shadow .18s;cursor:pointer;text-align:left;padding:0;}
+  .flash-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem;line-height:1.35;height:2.7em;}
+  .fcard .btn-offer{display:block;text-align:center;margin-top:6px;}
   .fcard:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);}
   .fcard .fm{aspect-ratio:1/1;display:grid;place-items:center;font-size:3rem;background:linear-gradient(145deg,var(--peach-soft),#FFF1E8);position:relative;}
   .fcard .fm span.em{transition:transform .3s;}
@@ -750,7 +752,7 @@
         <div class="flash-box">
           <div class="flash-head">
             <img class="ava" src="img/mary-avatar.webp" alt="" width="38" height="38"><h2><span class="bolt">⚡</span> Ofertas relâmpago</h2>
-            <div class="flash-cd" aria-label="Tempo restante das ofertas relâmpago">Acaba em <b id="f-h">00</b>:<b id="f-m">00</b>:<b id="f-s">00</b></div>
+            <div class="flash-cd">Menores preços da vitrine</div>
             <a class="see" href="#achadinhos">Ver todas ›</a>
           </div>
           <div class="flash-wrap">
@@ -1341,43 +1343,27 @@
 
   /* ---------------- Ofertas relâmpago ---------------- */
   const flashRow = document.getElementById("flashRow");
-  const relampago = produtos.slice().sort((a,b) => pct(b) - pct(a)).slice(0, 8);
-  flashRow.innerHTML = relampago.map(p => `
-    <button class="fcard" type="button" data-flash="${p.id}">
-      <span class="fm"><span class="em">${p.emoji}</span><span class="badge-off">-${pct(p)}%</span>${tagLoja(p)}</span>
-      <span class="fb">
-        <span class="fo">${brl(p.de)}</span>
-        <span class="fp">${brl(p.por)}</span>
-        <span class="stock"><i data-w="${p.estoque}"></i><em>${p.estoque}% vendido</em></span>
-      </span>
-    </button>`).join("");
-  flashRow.addEventListener("click", e => {
-    if (e.target.closest(".fcard")) aviso("Link de demonstração", "Aqui o visitante seria levado para a oferta relâmpago na loja parceira.");
-  });
+  const baratos = ["sh","ml"].map(loja => ofertasAtivas
+    .filter(p => p.loja[1] === loja && p.img && p.url && p.por > 0)
+    .sort((a,b) => a.por - b.por).slice(0,4));
+  const relampago = Array.from({length:4}, (_,i) => baratos.map(lista => lista[i])).flat().filter(Boolean);
+  for (const p of relampago) {
+    const link = document.createElement("a");
+    link.className = "fcard";
+    link.href = p.url;
+    link.target = "_blank";
+    link.rel = "noopener sponsored";
+    link.title = p.nome;
+    link.innerHTML = '<span class="fm"><img loading="lazy" alt="" style="position:absolute;width:100%;height:100%;object-fit:contain;background:white">' + tagLoja(p) +
+      '</span><span class="fb"><span class="flash-name"></span><span class="fp"></span><span class="btn-offer">Ver oferta</span></span>';
+    link.querySelector("img").src = p.img;
+    link.querySelector(".flash-name").textContent = p.nome;
+    link.querySelector(".fp").textContent = brl(p.por);
+    flashRow.appendChild(link);
+  }
   const passo = () => flashRow.clientWidth * 0.8;
   document.getElementById("frPrev").addEventListener("click", () => flashRow.scrollBy({ left: -passo() }));
   document.getElementById("frNext").addEventListener("click", () => flashRow.scrollBy({ left: passo() }));
-
-  // barras de estoque enchem quando a seção aparece
-  const encher = () => flashRow.querySelectorAll(".stock i").forEach(b => b.style.width = b.dataset.w + "%");
-  if ("IntersectionObserver" in window){
-    const obsFlash = new IntersectionObserver(ents => {
-      if (ents.some(en => en.isIntersecting)){ encher(); obsFlash.disconnect(); }
-    }, { threshold:.3 });
-    obsFlash.observe(flashRow);
-  } else { encher(); }
-
-  // contagem das ofertas relâmpago (próxima hora cheia)
-  function tickFlash(){
-    const agora = new Date();
-    const fim = new Date(agora); fim.setMinutes(60, 0, 0);
-    const diff = fim - agora;
-    document.getElementById("f-h").textContent = "00";
-    document.getElementById("f-m").textContent = String(Math.floor(diff / 6e4)).padStart(2, "0");
-    document.getElementById("f-s").textContent = String(Math.floor(diff % 6e4 / 1000)).padStart(2, "0");
-  }
-  tickFlash();
-  setInterval(tickFlash, 1000);
 
   /* ---------------- Voltar ao topo ---------------- */
   const toTop = document.getElementById("toTop");
