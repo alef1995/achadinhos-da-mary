@@ -1,0 +1,45 @@
+name: Publicar API do painel (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths: ["painel-api/**", ".github/workflows/publicar-api.yml"]
+  workflow_dispatch:
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: painel-api
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir segredos
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta o segredo CLOUDFLARE_API_TOKEN"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Falta o segredo CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - name: Atualizar tabelas do banco
+        run: npx --yes wrangler@4 d1 execute central-mary-db --remote --file schema.sql
+      - name: Publicar
+        run: npx --yes wrangler@4 deploy
+      - name: Guardar senhas na Cloudflare
+        env:
+          PAINEL_SENHA: ${{ secrets.PAINEL_SENHA }}
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: |
+          for nome in PAINEL_SENHA SHOPEE_APP_ID SHOPEE_SECRET; do
+            valor="${!nome}"
+            if [ -n "$valor" ]; then
+              printf '%s' "$valor" | npx --yes wrangler@4 secret put "$nome"
+            else
+              echo "$nome não definido, pulando"
+            fi
+          done

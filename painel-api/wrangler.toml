@@ -1,0 +1,21 @@
+name = "central-mary-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Endereço próprio da API (criado sozinho no DNS da Cloudflare ao publicar)
+routes = [
+  { pattern = "api.vempramary.com.br", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "central-mary-db"
+database_id = "a4a2f1d1-1c1f-4c79-b8d1-fec9a31971f6"
+
+# Busca as vendas da Shopee todo dia às 6h e às 18h (horário de Brasília)
+[triggers]
+crons = ["0 9,21 * * *"]
+
+[vars]
+SITES_PERMITIDOS = "https://vempramary.com.br,https://www.vempramary.com.br,https://alef1995.github.io"
