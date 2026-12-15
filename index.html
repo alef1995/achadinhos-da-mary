@@ -589,6 +589,19 @@
     .btn-offer{padding:10px;font-size:.82rem;}
   }
 .mary-shopee{width:min(92%,1160px);margin:16px auto 26px;background:var(--peach-soft);border-radius:14px;color:var(--wine-700)}.mary-shopee summary{cursor:pointer;text-align:center;font-weight:700;padding:16px}.mary-shopee p{text-align:center;font-size:14px;padding:0 12px}.mary-shopee div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;padding:16px}.mary-shopee a{display:grid;place-items:center;text-align:center;font-size:14px;font-weight:600;background:white;border-radius:10px;padding:10px;color:inherit;min-height:44px}.mary-shopee a:hover,.mary-shopee a:focus-visible{background:var(--wine-600);color:white}
+
+.mary-row{grid-column:1/-1;min-width:0;margin:12px 0}
+.mary-head,.mary-controls{display:flex;align-items:center;gap:8px}
+.mary-head{justify-content:space-between;margin-bottom:10px}
+.mary-head h3{color:var(--wine-800);font-size:clamp(1.06rem,2vw,1.4rem);line-height:1.22;margin:0}
+.mary-head small{color:var(--ink-soft)}
+.mary-controls button{width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--wine-800);color:white;font:26px/1 sans-serif;cursor:pointer}
+.mary-controls button:disabled{background:#f5e6ea;color:#976676;cursor:default}
+.mary-track{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px)/4);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#dba6b5 transparent;padding:5px 0 12px}
+.mary-track .card{scroll-snap-align:start;min-width:0;animation:none}
+@media(max-width:980px){.mary-track{grid-auto-columns:calc((100% - 32px)/3)}}
+@media(max-width:760px){.mary-track{gap:12px;grid-auto-columns:calc((100% - 12px)/2)}}
+@media(max-width:390px){.mary-track{grid-auto-columns:78%}}
 </style>
 </head>
 <body>
@@ -4054,17 +4067,6 @@
       );
     }
 
-    if (categoriaAtiva === "todas" && !termo.trim() && ordenacao === "relevancia"){
-      const destaques = [
-        58267456263, 21799369038, 53569399690, 51456639872,
-        22399365967, 53616416772, 58068372056, 58216416776,
-        20822897279, 45016231631, 22395833200, 23294946540
-      ];
-      const ordem = new Map(destaques.map((id, i) => [id, i]));
-      const posicao = p => ordem.get(p.id) ?? destaques.length;
-      lista.sort((a, b) => posicao(a) - posicao(b));
-    }
-
     if (ordenacao === "menor")    lista.sort((a,b) => a.por - b.por);
     if (ordenacao === "maior")    lista.sort((a,b) => b.por - a.por);
     if (ordenacao === "desconto") lista.sort((a,b) => pct(b) - pct(a));
@@ -4118,22 +4120,64 @@
       return;
     }
     if (categoriaAtiva === "todas" && !termo.trim() && ordenacao === "relevancia"){
-      const materiais = lista.filter(p => p.cat === "Personalizados");
-      const outros = lista.filter(p => p.cat !== "Personalizados");
-      const amostra = [18820471553,58273024803,58207118487,58254321455]
-        .map(id => materiais.find(p => p.id === id)).filter(Boolean);
-      const cards = produtos => produtos.map(cardHTML).join("");
-      count.textContent = (outros.length + amostra.length) + " achadinhos em exibição";
-      grid.innerHTML = cards(outros.slice(0,12)) + (amostra.length ? `
-        <section aria-labelledby="titulo-personalizados" style="grid-column:1/-1;margin:24px 0">
-          <div class="section-head">
-            <div><h2 id="titulo-personalizados">Personalizados</h2>
-            <p>Caixas, fitas e enfeites para montar kits, cestas e lembrancinhas.</p></div>
-            <button type="button" class="chip" data-go="Personalizados">Ver todos os personalizados →</button>
+      const pool = new Set(lista.slice().sort((a,b)=>(a.por || Infinity)-(b.por || Infinity)));
+      const grupos = [];
+      function linha(titulo,cat,teste=()=>true){
+        const itens = [...pool].filter(p=>p.cat===cat && teste(p));
+        if (!itens.length) return;
+        itens.forEach(p=>pool.delete(p));
+        grupos.push({titulo,cat,itens});
+      }
+      const barato = p=>p.por>0 && p.por<=30;
+      linha("Moda feminina até R$ 30","Moda",barato);
+      linha("Casa até R$ 30","Casa",barato);
+      linha("Vestidos e macacões","Moda",p=>/vestido|macacão|macaquinho/i.test(p.nome));
+      linha("Cozinha e organização","Casa",p=>/pote|cozinha|organiz|talher|louça|temperos/i.test(p.nome));
+      linha("Personalizados","Personalizados");
+      linha("Bolsas e acessórios","Moda",p=>/bolsa|carteira|cinto|lenço|óculos|colar|brinco/i.test(p.nome));
+      linha("Cama, banho e tapetes","Casa",p=>/cama|colcha|lençol|tapete|toalha|edredom/i.test(p.nome));
+      linha("Calçados femininos","Moda",p=>/sandália|tênis|sapatilha|rasteir|chinelo|bota /i.test(p.nome));
+      linha("Mais para sua casa","Casa");
+      linha("Saias, shorts e calças","Moda",p=>/saia|short|calça|legging/i.test(p.nome));
+      linha("Mais moda feminina","Moda");
+      for(const cat of new Set([...pool].map(p=>p.cat))) linha(cat,cat);
+      count.textContent = lista.length + " achadinhos por seção";
+      grid.innerHTML = grupos.map(({titulo,cat,itens},i)=>`
+        <section class="mary-row" aria-labelledby="mary-title-${i}">
+          <div class="mary-head">
+            <div><h3 id="mary-title-${i}">${titulo}</h3>
+            <small>${itens.length} produtos · Menor preço primeiro</small></div>
+            <div class="mary-controls">
+              <button type="button" aria-label="Voltar em ${titulo}" disabled>‹</button>
+              <button type="button" aria-label="Avançar em ${titulo}">›</button>
+            </div>
           </div>
-          <div class="grid">${cards(amostra)}</div>
-        </section>
-        <div class="section-head" style="grid-column:1/-1;margin-bottom:0"><h2>Mais achadinhos</h2></div>` : "") + cards(outros.slice(12));
+          <div class="mary-track" tabindex="0" role="group" aria-label="${titulo}">${itens.slice(0,16).map(cardHTML).join("")}</div>
+          ${cat==="Personalizados"?'<button class="chip" type="button" data-go="Personalizados">Ver todos os personalizados →</button>':""}
+        </section>`).join("");
+      grid.querySelectorAll(".mary-row").forEach((row,i)=>{
+        const track=row.querySelector(".mary-track");
+        const [prev,next]=row.querySelectorAll(".mary-controls button");
+        const itens=grupos[i].itens;
+        function atualizar(){
+          const falta=track.scrollWidth-track.scrollLeft-track.clientWidth;
+          const n=track.children.length;
+          if(falta<=track.clientWidth && n<itens.length){
+            track.insertAdjacentHTML("beforeend",itens.slice(n,n+16).map(cardHTML).join(""));
+          }
+          prev.disabled=track.scrollLeft<2;
+          next.disabled=falta<2 && n>=itens.length;
+        }
+        function mover(dir){
+          const step=track.firstElementChild.offsetWidth+parseFloat(getComputedStyle(track).columnGap);
+          track.scrollBy({left:dir*step*Math.max(1,Math.round(track.clientWidth/step)),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+        }
+        prev.onclick=()=>mover(-1);
+        next.onclick=()=>mover(1);
+        track.onscroll=atualizar;
+        new ResizeObserver(atualizar).observe(track);
+        atualizar();
+      });
       return;
     }
     grid.innerHTML = lista.map(cardHTML).join("");
