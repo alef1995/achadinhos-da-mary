@@ -4054,6 +4054,17 @@
       );
     }
 
+    if (categoriaAtiva === "todas" && !termo.trim() && ordenacao === "relevancia"){
+      const destaques = [
+        58267456263, 21799369038, 53569399690, 51456639872,
+        22399365967, 53616416772, 58068372056, 58216416776,
+        20822897279, 45016231631, 22395833200, 23294946540
+      ];
+      const ordem = new Map(destaques.map((id, i) => [id, i]));
+      const posicao = p => ordem.get(p.id) ?? destaques.length;
+      lista.sort((a, b) => posicao(a) - posicao(b));
+    }
+
     if (ordenacao === "menor")    lista.sort((a,b) => a.por - b.por);
     if (ordenacao === "maior")    lista.sort((a,b) => b.por - a.por);
     if (ordenacao === "desconto") lista.sort((a,b) => pct(b) - pct(a));
@@ -4104,6 +4115,25 @@
 
     if (!lista.length){
       grid.innerHTML = `<div class="empty">Nenhum achadinho encontrado por aqui. Tente outra busca ou categoria. 💛</div>`;
+      return;
+    }
+    if (categoriaAtiva === "todas" && !termo.trim() && ordenacao === "relevancia"){
+      const materiais = lista.filter(p => p.cat === "Personalizados");
+      const outros = lista.filter(p => p.cat !== "Personalizados");
+      const amostra = [18820471553,58273024803,58207118487,58254321455]
+        .map(id => materiais.find(p => p.id === id)).filter(Boolean);
+      const cards = produtos => produtos.map(cardHTML).join("");
+      count.textContent = (outros.length + amostra.length) + " achadinhos em exibição";
+      grid.innerHTML = cards(outros.slice(0,12)) + (amostra.length ? `
+        <section aria-labelledby="titulo-personalizados" style="grid-column:1/-1;margin:24px 0">
+          <div class="section-head">
+            <div><h2 id="titulo-personalizados">Personalizados</h2>
+            <p>Caixas, fitas e enfeites para montar kits, cestas e lembrancinhas.</p></div>
+            <button type="button" class="chip" data-go="Personalizados">Ver todos os personalizados →</button>
+          </div>
+          <div class="grid">${cards(amostra)}</div>
+        </section>
+        <div class="section-head" style="grid-column:1/-1;margin-bottom:0"><h2>Mais achadinhos</h2></div>` : "") + cards(outros.slice(12));
       return;
     }
     grid.innerHTML = lista.map(cardHTML).join("");
